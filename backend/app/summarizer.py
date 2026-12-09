@@ -12,7 +12,8 @@ OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 if not OPENROUTER_API_KEY:
     raise ValueError("OPENROUTER_API_KEY environment variable is not set")
 
-MODEL_NAME = "google/gemini-3.1-flash-lite-preview"
+# Override with SUMMARY_MODEL, e.g. SUMMARY_MODEL=meta/muse-ember-1.1:free
+MODEL_NAME = os.getenv("SUMMARY_MODEL") or "anthropic/claude-haiku-5.5"
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
     api_key=OPENROUTER_API_KEY,
@@ -21,7 +22,7 @@ client = OpenAI(
 
 def summarize_chapter(chapter_text: str, depth: int = 1) -> str:
     """
-    Summarize a chapter using Gemini with different levels of detail.
+    Summarize a chapter via OpenRouter with different levels of detail.
 
     Args:
         chapter_text (str): The text content of the chapter
@@ -173,6 +174,12 @@ def summarize_chapter(chapter_text: str, depth: int = 1) -> str:
                     ],
                 },
             ],
+            # meta/ (muse-ember): prefer Meta's own (faster) endpoint, fall back if it is down.
+            extra_body=(
+                {"provider": {"order": ["meta"], "allow_fallbacks": True}}
+                if MODEL_NAME.startswith("meta/")
+                else None
+            ),
         )
         return response.choices[0].message.content
     except Exception as e:
@@ -256,7 +263,7 @@ def summarize_chapter_file(
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Summarize a chapter using Gemini")
+    parser = argparse.ArgumentParser(description="Summarize a chapter via OpenRouter")
     parser.add_argument("chapter_file", help="Path to the chapter text file")
     parser.add_argument("--output", "-o", help="Path to save the summary")
     parser.add_argument(
